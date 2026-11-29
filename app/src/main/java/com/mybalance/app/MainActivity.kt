@@ -134,6 +134,7 @@ private fun MainShell(vm: MainViewModel) {
     var tab by rememberSaveable { mutableStateOf(2) }
     var pendingEdit by remember { mutableStateOf<Tx?>(null) }
     var draft by remember { mutableStateOf(false) }
+    var stats by rememberSaveable { mutableStateOf(false) }
     val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -156,14 +157,14 @@ private fun MainShell(vm: MainViewModel) {
                         pendingEdit = tx
                         tab = 0
                     })
-                    2 -> HomeScreen(vm)
+                    2 -> if (stats) StatsScreen(vm) { stats = false } else HomeScreen(vm, onStats = { stats = true })
                     3 -> FundsScreen(vm)
                     else -> SettingsScreen(vm)
                 }
             }
         }
         AnimatedVisibility(visible = !keyboardOpen && !(draft && tab == 0)) {
-            NavBar(selected = tab, onSelect = { tab = it })
+            NavBar(selected = tab, onSelect = { tab = it; stats = false })
         }
     }
 }

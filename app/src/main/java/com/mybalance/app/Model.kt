@@ -338,6 +338,24 @@ fun parseCents(input: String): Long? {
 // Cronologia (logica pura, usata dalla schermata)
 // ---------------------------------------------------------------------------
 
+/**
+ * Bilancio giorno per giorno (epoch-day, centesimi) per il grafico.
+ * `days` = quanti giorni indietro da oggi (null = dal primo movimento). Al massimo ~300 punti.
+ */
+fun balanceSeries(profile: Profile, txs: List<Tx>, today: LocalDate, days: Int?): List<Pair<Long, Long>> {
+    val end = today.toEpochDay()
+    val start = if (days != null) end - days else minOf((txs.minOfOrNull { it.startDay } ?: (end - 6)) - 1L, end - 1L)
+    val step = maxOf(1L, (end - start) / 300L)
+    val out = ArrayList<Pair<Long, Long>>()
+    var d = start
+    while (d < end) {
+        out.add(Pair(d, balanceCents(profile, txs, LocalDate.ofEpochDay(d))))
+        d += step
+    }
+    out.add(Pair(end, balanceCents(profile, txs, today)))
+    return out
+}
+
 /** Filtro della cronologia: nome (contiene), tipo, importo (a partire da / fino a). */
 fun txMatches(tx: Tx, query: String, type: TxType?, amountCents: Long?, atLeast: Boolean): Boolean {
     val q = query.trim()
@@ -358,8 +376,8 @@ data class HistItem(
     val cancelled: Boolean
 )
 
-fun buildHistory(txs: List<Tx>, today: LocalDate): List<HistItem> {
-    val from = today.minusDays(29)
+fun buildHistory(txs: List<Tx>, today: LocalDate, days: Int = 30): List<HistItem> {
+    val from = today.minusDays(days - 1L)
     val out = ArrayList<HistItem>()
     for (t in txs) {
         if (t.period == Period.ONCE) {

@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 enum class Ic {
     SWAP, GAUGE, USER, PENCIL, LOCK, THEME, GLOBE, LOGOUT, TRASH,
     ARROW_UP, ARROW_DOWN, CHEVRON_RIGHT, CHEVRON_DOWN, PLUS, BACK, CHECK, CLOSE,
-    FUNNEL, HISTORY, BANK, WALLET, CARD, COIN, SAFE, BAG, HOME, STAR
+    CHART, FUNNEL, HISTORY, BANK, WALLET, CARD, COIN, SAFE, BAG, HOME, STAR
 }
 
 /** Icone minimal a tratto, disegnate su una griglia 24x24 (nessuna emoji, nessuna libreria). */
@@ -119,6 +119,10 @@ fun AppIcon(ic: Ic, tint: Color, modifier: Modifier = Modifier, iconSize: Dp = 2
             Ic.CHECK -> poly(5f, 12.5f, 10f, 17.5f, 19f, 7f)
             Ic.CLOSE -> {
                 seg(6f, 6f, 18f, 18f); seg(18f, 6f, 6f, 18f)
+            }
+            Ic.CHART -> {
+                poly(3f, 17f, 9f, 11f, 13f, 15f, 21f, 6f)
+                seg(3f, 21f, 21f, 21f)
             }
             Ic.FUNNEL -> poly(4f, 5f, 20f, 5f, 14f, 12.5f, 14f, 19f, 10f, 21f, 10f, 12.5f, close = true)
             Ic.HISTORY -> {

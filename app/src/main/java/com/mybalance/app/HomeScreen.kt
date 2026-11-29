@@ -1,5 +1,6 @@
 package com.mybalance.app
 
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -81,7 +82,7 @@ fun TxRow(tx: Tx, currency: String, onDelete: (() -> Unit)? = null, note: String
 
 /** Pagina centrale: Bilancio. */
 @Composable
-fun HomeScreen(vm: MainViewModel) {
+fun HomeScreen(vm: MainViewModel, onStats: () -> Unit = {}) {
     val l = LocalL.current
     val p = LocalPalette.current
     val profile = vm.profile ?: return
@@ -155,6 +156,20 @@ fun HomeScreen(vm: MainViewModel) {
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 )
             }
+        }
+
+        OutlinedButton(
+            onClick = onStats,
+            shape = RoundedCornerShape(28.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp)
+        ) {
+            AppIcon(Ic.CHART, p.accent, iconSize = 22.dp)
+            Spacer(Modifier.width(10.dp))
+            Text(l("Trend & totals", "Andamento e totali"), color = p.text, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            AppIcon(Ic.CHEVRON_RIGHT, p.muted, iconSize = 18.dp)
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
