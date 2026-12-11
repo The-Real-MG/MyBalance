@@ -173,11 +173,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         tag: Tag,
         rule: Recurrence? = null,
         fundId: Long? = null,
-        splits: List<FundShare> = emptyList()
+        splits: List<FundShare> = emptyList(),
+        timeMin: Int = 0
     ) {
         val lastId = txs.maxOfOrNull { it.id } ?: 0L
         val id = maxOf(System.currentTimeMillis(), lastId + 1)
-        val tx = Tx(id, type, name, cents, period, tag, LocalDate.now().toEpochDay(), rule, emptyList(), fundId, splits)
+        val tx = Tx(id, type, name, cents, period, tag, LocalDate.now().toEpochDay(), rule, emptyList(), fundId, splits, timeMin)
         val updated = txs + tx
         store.saveTxs(updated)
         txs = updated
@@ -193,11 +194,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         tag: Tag,
         rule: Recurrence?,
         fundId: Long? = null,
-        splits: List<FundShare> = emptyList()
+        splits: List<FundShare> = emptyList(),
+        timeMin: Int = 0
     ) {
         val updated = txs.map {
             if (it.id == id) {
-                it.copy(type = type, name = name, cents = cents, period = period, tag = tag, rule = rule, fundId = fundId, splits = splits)
+                it.copy(type = type, name = name, cents = cents, period = period, tag = tag, rule = rule, fundId = fundId, splits = splits, timeMin = timeMin)
             } else {
                 it
             }

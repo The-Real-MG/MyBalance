@@ -5,6 +5,7 @@ import java.math.RoundingMode
 import java.text.DecimalFormat
 import java.text.NumberFormat
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 import java.util.Currency
 import java.util.Locale
@@ -58,8 +59,21 @@ data class Tx(
     val rule: Recurrence? = null,
     val skipped: List<Long> = emptyList(),
     val fundId: Long? = null,
-    val splits: List<FundShare> = emptyList()
+    val splits: List<FundShare> = emptyList(),
+    val timeMin: Int = 0
 )
+
+/** Minuto corrente del giorno; sostituibile dall'interfaccia per aggiornare i saldi. */
+var currentMinuteProvider: () -> Int = { LocalTime.now().let { it.hour * 60 + it.minute } }
+
+fun currentMinute(): Int = currentMinuteProvider()
+
+fun formatTimeMin(m: Int): String = "%02d:%02d".format(m / 60, m % 60)
+
+/** True se l'occorrenza di oggi non e' ancora arrivata all'ora scelta. */
+fun pendingToday(tx: Tx, d: LocalDate): Boolean =
+    tx.period != Period.ONCE && tx.timeMin > 0 && d == LocalDate.now() &&
+        currentMinute() < tx.timeMin
 
 const val FUND_ICON_COUNT = 8
 
@@ -156,7 +170,11 @@ fun occurrencesUntil(tx: Tx, day: LocalDate): Long {
     val raw = rawOccurrences(tx, day)
     val end = day.toEpochDay()
     val cancelled = tx.skipped.count { it <= end }
-    return maxOf(0L, raw - cancelled)
+    var n = maxOf(0L, raw - cancelled)
+    if (pendingToday(tx, day) && rawOccurrences(tx, day) - rawOccurrences(tx, day.minusDays(1)) == 1L &&
+        !tx.skipped.contains(end)
+    ) n -= 1
+    return maxOf(0L, n)
 }
 
 /** Giorni in cui il movimento cade davvero (annullati inclusi) tra `from` e `to`. */
@@ -385,6 +403,7 @@ fun buildHistory(txs: List<Tx>, today: LocalDate, days: Int = 30): List<HistItem
         } else {
             for (d in occurrenceDates(t, from, today)) {
                 val e = d.toEpochDay()
+                if (pendingToday(t, d)) continue
                 out.add(HistItem("o" + t.id + "_" + e, t, e, true, t.skipped.contains(e)))
             }
         }

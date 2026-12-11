@@ -71,12 +71,20 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        ClockTicker.install()
         setContent { AppRoot(vm) }
     }
 }
 
 @Composable
 fun AppRoot(vm: MainViewModel) {
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) {
+            val m = java.time.LocalTime.now().let { it.hour * 60 + it.minute }
+            if (m != ClockTicker.minute) ClockTicker.minute = m
+            kotlinx.coroutines.delay(15_000)
+        }
+    }
     val systemLang = LocalConfiguration.current.locales[0].language
     val italian = when (vm.langMode) {
         LangMode.IT -> true

@@ -98,7 +98,8 @@ fun formatDay(epochDay: Long, locale: Locale): String =
 /** Descrizione breve della ripetizione, ad esempio "Ogni 2 settimane - Lun Ven - fino al ...". */
 fun scheduleSummary(tx: Tx, l: L, locale: Locale): String {
     val r = tx.rule
-    if (tx.period != Period.CUSTOM || r == null) return tx.period.label(l)
+    val at = if (tx.period != Period.ONCE && tx.timeMin > 0) l(" at ", " alle ") + formatTimeMin(tx.timeMin) else ""
+    if (tx.period != Period.CUSTOM || r == null) return tx.period.label(l) + at
     val sb = StringBuilder()
     sb.append(l("Every ", "Ogni "))
     if (r.every == 1) {
@@ -118,7 +119,7 @@ fun scheduleSummary(tx: Tx, l: L, locale: Locale): String {
         EndType.DATE -> sb.append(" · ").append(l("until ", "fino al ")).append(formatDay(r.endDay, locale))
         EndType.COUNT -> sb.append(" · ").append(r.endCount).append(l(" times", " volte"))
     }
-    return sb.toString()
+    return sb.toString() + at
 }
 
 // ---------------------------------------------------------------------------
@@ -431,6 +432,7 @@ fun TransactionsScreen(
     var typeIdx by rememberSaveable { mutableStateOf(0) } // 0 = entrata, 1 = uscita
     var name by rememberSaveable { mutableStateOf("") }
     var amount by rememberSaveable { mutableStateOf("") }
+    var timeMin by rememberSaveable { mutableStateOf(currentMinute()) }
     var periodIdx by rememberSaveable { mutableStateOf(Period.ONCE.ordinal) }
     var tagIdx by rememberSaveable { mutableStateOf(Tag.OTHER.ordinal) }
     var tried by rememberSaveable { mutableStateOf(false) }
@@ -500,6 +502,7 @@ fun TransactionsScreen(
         name = ""
         amount = ""
         periodIdx = Period.ONCE.ordinal
+        timeMin = currentMinute()
         tagIdx = Tag.OTHER.ordinal
         tried = false
         selIds.clear()
@@ -514,6 +517,7 @@ fun TransactionsScreen(
         name = tx.name
         amount = plainAmount(tx.cents)
         periodIdx = tx.period.ordinal
+        timeMin = tx.timeMin
         tagIdx = tx.tag.ordinal
         tried = false
         selIds.clear()
@@ -560,10 +564,11 @@ fun TransactionsScreen(
             val d = distribute(chosen, c, shares)
             chosen.map { FundShare(it, d[it] ?: 0L) }
         } else emptyList()
+        val tm = if (period == Period.ONCE) 0 else timeMin
         if (type == TxType.EXPENSE && chosen.isNotEmpty()) {
             val others = vm.txs.filter { it.id != editingId }
             val startDay = vm.txs.firstOrNull { it.id == editingId }?.startDay ?: today.toEpochDay()
-            val temp = Tx(0L, type, name.trim(), c, period, Tag.values()[tagIdx], startDay, rule, emptyList(), fid, parts)
+            val temp = Tx(0L, type, name.trim(), c, period, Tag.values()[tagIdx], startDay, rule, emptyList(), fid, parts, tm)
             for (fund in vm.funds.filter { it.id in chosen && it.limited }) {
                 val after = fundBalanceCents(fund, others, today) + fundTxTotal(temp, fund.id, today)
                 if (after < 0L) {
@@ -574,9 +579,9 @@ fun TransactionsScreen(
         }
         fundErr = null
         if (editingId >= 0L) {
-            vm.updateTx(editingId, type, name.trim(), c, period, Tag.values()[tagIdx], rule, fid, parts)
+            vm.updateTx(editingId, type, name.trim(), c, period, Tag.values()[tagIdx], rule, fid, parts, tm)
         } else {
-            vm.addTx(type, name.trim(), c, period, Tag.values()[tagIdx], rule, fid, parts)
+            vm.addTx(type, name.trim(), c, period, Tag.values()[tagIdx], rule, fid, parts, tm)
         }
         resetForm()
         focus.clearFocus()
@@ -674,6 +679,13 @@ fun TransactionsScreen(
                 ChipFlow {
                     for (pr in Period.values()) {
                         Chip(pr.label(l), periodIdx == pr.ordinal, { periodIdx = pr.ordinal })
+                    }
+                }
+
+                AnimatedVisibility(visible = period != Period.ONCE) {
+                    Column {
+                        SectionLabel(l("Time", "Ora"))
+                        TimeField(timeMin, { timeMin = it })
                     }
                 }
 

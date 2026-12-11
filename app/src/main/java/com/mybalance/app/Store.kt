@@ -87,7 +87,8 @@ class Store(context: Context) {
                         fundId = if (o.has("fundId")) o.getLong("fundId") else null,
                         splits = o.optJSONArray("splits")?.let { a ->
                             (0 until a.length()).map { i -> val so = a.getJSONObject(i); FundShare(so.getLong("f"), so.getLong("c")) }
-                        } ?: emptyList()
+                        } ?: emptyList(),
+                        timeMin = o.optInt("timeMin", 0)
                     )
                 )
             }
@@ -120,6 +121,7 @@ class Store(context: Context) {
                 for (s in t.splits) sa.put(JSONObject().put("f", s.fundId).put("c", s.cents))
                 o.put("splits", sa)
             }
+            if (t.timeMin > 0) o.put("timeMin", t.timeMin)
             val r = t.rule
             if (r != null) {
                 val ro = JSONObject()
