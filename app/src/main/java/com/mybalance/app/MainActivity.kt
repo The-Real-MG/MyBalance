@@ -72,16 +72,22 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         ClockTicker.install()
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
+        FundNotifier.schedule(applicationContext)
         setContent { AppRoot(vm) }
     }
 }
 
 @Composable
 fun AppRoot(vm: MainViewModel) {
+    val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
     androidx.compose.runtime.LaunchedEffect(Unit) {
         while (true) {
             val m = java.time.LocalTime.now().let { it.hour * 60 + it.minute }
             if (m != ClockTicker.minute) ClockTicker.minute = m
+            try { FundNotifier.check(appCtx) } catch (_: Exception) {}
             kotlinx.coroutines.delay(15_000)
         }
     }
