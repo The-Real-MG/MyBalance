@@ -294,16 +294,49 @@ fun FundsScreen(vm: MainViewModel) {
     var formOpen by rememberSaveable { mutableStateOf(false) }
     var showPro by remember { mutableStateOf(false) }
     var editId by rememberSaveable { mutableStateOf(-1L) }
+    var detailId by rememberSaveable { mutableStateOf(-1L) }
+    var confirmDelete by remember { mutableStateOf(false) }
     val today = LocalDate.now()
     val unallocated = unallocatedCents(profile, vm.funds, vm.txs, today)
 
     BackHandler(enabled = formOpen) { formOpen = false }
+    BackHandler(enabled = !formOpen && detailId >= 0L) { detailId = -1L }
+    val detailFund = vm.funds.firstOrNull { it.id == detailId }
 
     PurchaseDialogs(vm, showPro, { showPro = false }, false, {})
     if (formOpen) {
         val existing = vm.funds.firstOrNull { it.id == editId }
         val available = maxOf(0L, unallocated + (if (existing != null) fundBalanceCents(existing, vm.txs, LocalDate.now()) else 0L))
         FundForm(vm, editId, available, profile.currency) { formOpen = false }
+    } else if (detailFund != null) {
+        FundDetail(
+            vm = vm,
+            fund = detailFund,
+            onBack = { detailId = -1L },
+            onEdit = {
+                editId = detailFund.id
+                formOpen = true
+            },
+            onDelete = { confirmDelete = true }
+        )
+        if (confirmDelete) {
+            val l = LocalL.current
+            ConfirmDialog(
+                title = l("Delete this fund?", "Eliminare questo fondo?"),
+                message = detailFund.name + "\n\n" + l(
+                    "Its money goes back to \"Not allocated\". Linked transactions stay, without a fund.",
+                    "Il suo denaro torna in \"Non assegnato\". I movimenti collegati restano, senza fondo."
+                ),
+                confirm = l("Delete", "Elimina"),
+                danger = true,
+                onConfirm = {
+                    vm.deleteFund(detailFund.id)
+                    confirmDelete = false
+                    detailId = -1L
+                },
+                onDismiss = { confirmDelete = false }
+            )
+        }
     } else {
         FundList(
             vm = vm,
@@ -317,21 +350,17 @@ fun FundsScreen(vm: MainViewModel) {
                     formOpen = true
                 }
             },
-            onEdit = { f ->
-                editId = f.id
-                formOpen = true
-            }
+            onOpen = { f -> detailId = f.id }
         )
     }
 }
 
 @Composable
-private fun FundList(vm: MainViewModel, profile: Profile, unallocated: Long, onNew: () -> Unit, onEdit: (Fund) -> Unit) {
+private fun FundList(vm: MainViewModel, profile: Profile, unallocated: Long, onNew: () -> Unit, onOpen: (Fund) -> Unit) {
     val l = LocalL.current
     val p = LocalPalette.current
     val cur = profile.currency
     val today = LocalDate.now()
-    var pendingDelete by remember { mutableStateOf<Fund?>(null) }
     val total = balanceCents(profile, vm.txs, today)
 
     Column(
@@ -389,7 +418,8 @@ private fun FundList(vm: MainViewModel, profile: Profile, unallocated: Long, onN
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
                     .background(p.surface)
-                    .padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 6.dp),
+                    .clickable { onOpen(f) }
+                    .padding(14.dp, 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
@@ -415,44 +445,128 @@ private fun FundList(vm: MainViewModel, profile: Profile, unallocated: Long, onN
                     color = if (balance < 0L) p.negative else p.text,
                     fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1
                 )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun FundDetail(vm: MainViewModel, fund: Fund, onBack: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+    val l = LocalL.current
+    val p = LocalPalette.current
+    val locale = LocalLocale.current
+    val cur = vm.profile?.currency ?: "EUR"
+    val today = LocalDate.now()
+    val balance = fundBalanceCents(fund, vm.txs, today)
+    var menu by remember { mutableStateOf(false) }
+    val linked = vm.txs.filter { txShareCents(it, fund.id) > 0L }.sortedByDescending { it.id }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier.size(40.dp).clip(CircleShape).clickable { onBack() },
+                contentAlignment = Alignment.Center
+            ) { AppIcon(Ic.BACK, p.text, iconSize = 22.dp) }
+            Spacer(Modifier.width(8.dp))
+            Text(
+                fund.name, color = p.text, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                maxLines = 1, modifier = Modifier.weight(1f)
+            )
+            Box {
                 Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .clickable { onEdit(f) },
+                    modifier = Modifier.size(40.dp).clip(CircleShape).clickable { menu = true },
                     contentAlignment = Alignment.Center
                 ) {
-                    AppIcon(Ic.PENCIL, p.muted, iconSize = 20.dp)
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        repeat(3) { Box(Modifier.size(4.dp).clip(CircleShape).background(p.text)) }
+                    }
                 }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(l("Edit", "Modifica")) },
+                        onClick = { menu = false; onEdit() }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(l("Delete", "Elimina"), color = p.negative) },
+                        onClick = { menu = false; onDelete() }
+                    )
+                }
+            }
+        }
+
+        SurfaceCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .clickable { pendingDelete = f },
+                    modifier = Modifier.size(48.dp).clip(CircleShape).background(p.accent.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center
-                ) {
-                    AppIcon(Ic.CLOSE, p.negative, iconSize = 20.dp)
+                ) { AppIcon(fundIcon(fund.icon), p.accent, iconSize = 24.dp) }
+                Spacer(Modifier.width(14.dp))
+                Column {
+                    Text(l("Current balance", "Saldo attuale"), color = p.muted, fontSize = 13.sp)
+                    Text(
+                        money(balance, cur),
+                        color = if (balance < 0L) p.negative else p.text,
+                        fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1
+                    )
+                }
+            }
+        }
+
+        SurfaceCard {
+            DetailRow(l("Type", "Tipo"), if (fund.limited) l("Limited", "Limitato") else l("Can go negative", "Può andare in negativo"))
+            DetailRow(l("Icon", "Icona"), fundIconName(fund.icon, l))
+            DetailRow(l("Starting amount", "Importo iniziale"), money(fund.cents, cur))
+            DetailRow(l("Linked transactions", "Movimenti collegati"), linked.size.toString())
+        }
+
+        Text(l("Transactions", "Movimenti"), color = p.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        if (linked.isEmpty()) {
+            Text(l("No transactions use this fund yet.", "Nessun movimento usa ancora questo fondo."), color = p.muted, fontSize = 14.sp)
+        }
+        for (t in linked) {
+            val effect = fundTxTotal(t, fund.id, today)
+            val share = txShareCents(t, fund.id)
+            val income = t.type == TxType.INCOME
+            val tone = if (income) p.positive else p.negative
+            Row(
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(t.name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(scheduleSummary(t, l, locale), color = p.muted, fontSize = 12.sp, maxLines = 1)
+                }
+                Spacer(Modifier.width(8.dp))
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        (if (income) "+" else "-") + money(share, cur),
+                        color = tone, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1
+                    )
+                    if (t.period != Period.ONCE) {
+                        Text(
+                            l("so far ", "finora ") + money(kotlin.math.abs(effect), cur),
+                            color = p.muted, fontSize = 12.sp, maxLines = 1
+                        )
+                    }
                 }
             }
         }
         Spacer(Modifier.height(8.dp))
     }
+}
 
-    val toDelete = pendingDelete
-    if (toDelete != null) {
-        ConfirmDialog(
-            title = l("Delete this fund?", "Eliminare questo fondo?"),
-            message = toDelete.name + "\n\n" + l(
-                "Its money goes back to \"Not allocated\". Linked transactions stay, without a fund.",
-                "Il suo denaro torna in \"Non assegnato\". I movimenti collegati restano, senza fondo."
-            ),
-            confirm = l("Delete", "Elimina"),
-            danger = true,
-            onConfirm = {
-                vm.deleteFund(toDelete.id)
-                pendingDelete = null
-            },
-            onDismiss = { pendingDelete = null }
-        )
+@Composable
+private fun DetailRow(label: String, value: String) {
+    val p = LocalPalette.current
+    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = p.muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text(value, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
