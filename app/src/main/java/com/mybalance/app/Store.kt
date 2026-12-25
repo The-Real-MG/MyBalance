@@ -88,7 +88,9 @@ class Store(context: Context) {
                         splits = o.optJSONArray("splits")?.let { a ->
                             (0 until a.length()).map { i -> val so = a.getJSONObject(i); FundShare(so.getLong("f"), so.getLong("c")) }
                         } ?: emptyList(),
-                        timeMin = o.optInt("timeMin", 0)
+                        timeMin = o.optInt("timeMin", 0),
+                        pauseFrom = o.optLong("pauseFrom", 0L),
+                        pauseTo = o.optLong("pauseTo", 0L)
                     )
                 )
             }
@@ -122,6 +124,7 @@ class Store(context: Context) {
                 o.put("splits", sa)
             }
             if (t.timeMin > 0) o.put("timeMin", t.timeMin)
+            if (hasPause(t)) { o.put("pauseFrom", t.pauseFrom); o.put("pauseTo", t.pauseTo) }
             val r = t.rule
             if (r != null) {
                 val ro = JSONObject()

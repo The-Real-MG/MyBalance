@@ -45,6 +45,7 @@ fun HistoryScreen(vm: MainViewModel, onEdit: (Tx) -> Unit) {
     val today = LocalDate.now()
     var pendingDelete by remember { mutableStateOf<Tx?>(null) }
     var detail by remember { mutableStateOf<DetailTarget?>(null) }
+    var recId by rememberSaveable { mutableStateOf(-1L) }
 
     var query by rememberSaveable { mutableStateOf("") }
     var typeIdx by rememberSaveable { mutableStateOf(0) } // 0 tutti, 1 incassi, 2 spese
@@ -65,7 +66,12 @@ fun HistoryScreen(vm: MainViewModel, onEdit: (Tx) -> Unit) {
     val history = remember(vm.txs, today, query, typeIdx, atLeast, amountText) { buildHistory(shown, today) }
     val maxCents = maxOf(100L, vm.txs.maxOfOrNull { it.cents } ?: 0L)
 
-    LazyColumn(
+    val recTx = vm.txs.firstOrNull { it.id == recId }
+    androidx.activity.compose.BackHandler(enabled = recTx != null) { recId = -1L }
+
+    if (recTx != null) {
+        RecurringDetail(vm, recTx, onBack = { recId = -1L }, onEdit = { onEdit(recTx) }, onDelete = { pendingDelete = recTx })
+    } else LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -169,13 +175,11 @@ fun HistoryScreen(vm: MainViewModel, onEdit: (Tx) -> Unit) {
         }
         items(recurring, key = { it.id }) { tx ->
             RecurringRow(
-                modifier = Modifier.animateItem().clickable { detail = DetailTarget(tx, null, false) },
+                modifier = Modifier.animateItem().clickable { recId = tx.id },
                 tx = tx,
                 currency = cur,
                 today = today,
                 editing = false,
-                onEdit = { onEdit(tx) },
-                onDelete = { pendingDelete = tx },
                 note = fundNote(tx, vm.funds, l)
             )
         }
@@ -238,6 +242,7 @@ fun HistoryScreen(vm: MainViewModel, onEdit: (Tx) -> Unit) {
             danger = true,
             onConfirm = {
                 vm.deleteTx(toDelete.id)
+                if (toDelete.id == recId) recId = -1L
                 pendingDelete = null
             },
             onDismiss = { pendingDelete = null }

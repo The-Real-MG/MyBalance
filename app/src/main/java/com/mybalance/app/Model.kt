@@ -60,8 +60,14 @@ data class Tx(
     val skipped: List<Long> = emptyList(),
     val fundId: Long? = null,
     val splits: List<FundShare> = emptyList(),
-    val timeMin: Int = 0
+    val timeMin: Int = 0,
+    val pauseFrom: Long = 0L,
+    val pauseTo: Long = 0L
 )
+
+fun hasPause(tx: Tx): Boolean = tx.pauseTo > 0L && tx.pauseTo >= tx.pauseFrom
+
+fun inPause(tx: Tx, epochDay: Long): Boolean = hasPause(tx) && epochDay >= tx.pauseFrom && epochDay <= tx.pauseTo
 
 /** Minuto corrente del giorno; sostituibile dall'interfaccia per aggiornare i saldi. */
 var currentMinuteProvider: () -> Int = { LocalTime.now().let { it.hour * 60 + it.minute } }
@@ -169,10 +175,17 @@ fun isFinished(tx: Tx, today: LocalDate): Boolean {
 fun occurrencesUntil(tx: Tx, day: LocalDate): Long {
     val raw = rawOccurrences(tx, day)
     val end = day.toEpochDay()
-    val cancelled = tx.skipped.count { it <= end }
-    var n = maxOf(0L, raw - cancelled)
+    val cancelled = tx.skipped.count { it <= end && !inPause(tx, it) }
+    var paused = 0L
+    if (hasPause(tx)) {
+        val hi = minOf(end, tx.pauseTo)
+        if (hi >= tx.pauseFrom) {
+            paused = rawOccurrences(tx, LocalDate.ofEpochDay(hi)) - rawOccurrences(tx, LocalDate.ofEpochDay(tx.pauseFrom - 1))
+        }
+    }
+    var n = maxOf(0L, raw - cancelled - paused)
     if (pendingToday(tx, day) && rawOccurrences(tx, day) - rawOccurrences(tx, day.minusDays(1)) == 1L &&
-        !tx.skipped.contains(end)
+        !tx.skipped.contains(end) && !inPause(tx, end)
     ) n -= 1
     return maxOf(0L, n)
 }
@@ -404,7 +417,7 @@ fun buildHistory(txs: List<Tx>, today: LocalDate, days: Int = 30): List<HistItem
             for (d in occurrenceDates(t, from, today)) {
                 val e = d.toEpochDay()
                 if (pendingToday(t, d)) continue
-                out.add(HistItem("o" + t.id + "_" + e, t, e, true, t.skipped.contains(e)))
+                out.add(HistItem("o" + t.id + "_" + e, t, e, true, t.skipped.contains(e) || inPause(t, e)))
             }
         }
     }

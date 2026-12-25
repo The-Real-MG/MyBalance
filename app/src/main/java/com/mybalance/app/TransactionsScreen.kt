@@ -177,7 +177,7 @@ private fun UnitPicker(unit: RepeatUnit, plural: Boolean, onChange: (RepeatUnit)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EndDatePicker(initialDay: Long, onPick: (Long) -> Unit, onDismiss: () -> Unit) {
+fun EndDatePicker(initialDay: Long, onPick: (Long) -> Unit, onDismiss: () -> Unit) {
     val p = LocalPalette.current
     val l = LocalL.current
     val state = rememberDatePickerState(
@@ -321,7 +321,7 @@ private fun CustomPanel(
     }
 }
 
-/** Riga di una voce periodica, con matita (modifica) e X (elimina). */
+/** Riga di una voce periodica: toccandola si apre il pannello dei dettagli. */
 @Composable
 fun RecurringRow(
     modifier: Modifier = Modifier,
@@ -329,8 +329,6 @@ fun RecurringRow(
     currency: String,
     today: LocalDate,
     editing: Boolean,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
     note: String? = null
 ) {
     val l = LocalL.current
@@ -342,6 +340,9 @@ fun RecurringRow(
     val shape = RoundedCornerShape(18.dp)
     var detail = tx.tag.label(l) + " · " + scheduleSummary(tx, l, locale)
     if (finished) detail = detail + " · " + l("Ended", "Terminata")
+    if (hasPause(tx) && tx.pauseTo >= today.toEpochDay()) {
+        detail = detail + " · " + (if (inPause(tx, today.toEpochDay())) l("Paused", "In pausa") else l("Pause scheduled", "Pausa programmata"))
+    }
     if (note != null) detail = detail + " · " + note
 
     Row(
@@ -350,7 +351,7 @@ fun RecurringRow(
             .clip(shape)
             .background(p.surface)
             .then(if (editing) Modifier.border(2.dp, p.accent, shape) else Modifier)
-            .padding(start = 14.dp, top = 12.dp, bottom = 8.dp, end = 6.dp),
+            .padding(14.dp, 12.dp),
         verticalAlignment = Alignment.Top
     ) {
         Box(
@@ -381,28 +382,7 @@ fun RecurringRow(
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
-                modifier = Modifier.padding(end = 8.dp)
             )
-            Row {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .clickable { onEdit() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    AppIcon(Ic.PENCIL, p.muted, iconSize = 20.dp)
-                }
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .clickable { onDelete() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    AppIcon(Ic.CLOSE, p.negative, iconSize = 20.dp)
-                }
-            }
         }
     }
 }

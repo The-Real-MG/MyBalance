@@ -47,7 +47,7 @@ object FundNotifier {
             if (d.toEpochDay() < since) continue
             for (t in txs) {
                 if (t.type != TxType.EXPENSE || t.period == Period.ONCE) continue
-                if (t.skipped.contains(d.toEpochDay())) continue
+                if (t.skipped.contains(d.toEpochDay()) || inPause(t, d.toEpochDay())) continue
                 if (pendingToday(t, d)) continue
                 if (rawOccurrences(t, d) - rawOccurrences(t, d.minusDays(1)) != 1L) continue
                 for (f in funds) {

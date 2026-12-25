@@ -27,7 +27,7 @@ fun buildCsv(profile: Profile, txs: List<Tx>, funds: List<Fund> = emptyList()): 
                 .append(f.limited).append(',').append(plainAmount(f.cents)).append('\n')
         }
     }
-    sb.append("section,id,kind,name,amount,period,tag,start_date,every,unit,weekdays_mask,end_type,end_date,end_count,skipped,fund_id,splits,time\n")
+    sb.append("section,id,kind,name,amount,period,tag,start_date,every,unit,weekdays_mask,end_type,end_date,end_count,skipped,fund_id,splits,time,pause_from,pause_to\n")
     for (t in txs) {
         sb.append("TX,").append(t.id).append(',').append(t.type.name).append(',').append(esc(t.name)).append(',')
             .append(plainAmount(t.cents)).append(',').append(t.period.name).append(',').append(t.tag.name).append(',')
@@ -44,6 +44,8 @@ fun buildCsv(profile: Profile, txs: List<Tx>, funds: List<Fund> = emptyList()): 
         sb.append(',').append(t.fundId?.toString() ?: "")
         sb.append(',').append(t.splits.joinToString(";") { it.fundId.toString() + ":" + plainAmount(it.cents) })
         sb.append(',').append(if (t.timeMin > 0) formatTimeMin(t.timeMin) else "")
+        sb.append(',').append(if (hasPause(t)) day(t.pauseFrom) else "")
+        sb.append(',').append(if (hasPause(t)) day(t.pauseTo) else "")
         sb.append('\n')
     }
     return sb.toString()
@@ -149,7 +151,11 @@ fun parseCsv(text: String): Triple<Profile, List<Tx>, List<Fund>>? {
                             } ?: emptyList(),
                             timeMin = f.getOrNull(17)?.trim()?.split(':')?.takeIf { it.size == 2 }
                                 ?.let { p -> (p[0].toIntOrNull() ?: 0) * 60 + (p[1].toIntOrNull() ?: 0) }
-                                ?.coerceIn(0, 1439) ?: 0
+                                ?.coerceIn(0, 1439) ?: 0,
+                            pauseFrom = f.getOrNull(18)?.trim()?.takeIf { it.isNotEmpty() }
+                                ?.let { runCatching { LocalDate.parse(it).toEpochDay() }.getOrNull() } ?: 0L,
+                            pauseTo = f.getOrNull(19)?.trim()?.takeIf { it.isNotEmpty() }
+                                ?.let { runCatching { LocalDate.parse(it).toEpochDay() }.getOrNull() } ?: 0L
                         )
                     )
                 }

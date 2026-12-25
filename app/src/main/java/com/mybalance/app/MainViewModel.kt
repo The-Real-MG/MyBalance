@@ -208,6 +208,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         txs = updated
     }
 
+    /** Imposta (o con from = 0 rimuove) la pausa di un movimento periodico. */
+    fun setPause(id: Long, from: Long, to: Long) {
+        val updated = txs.map { if (it.id == id) it.copy(pauseFrom = from, pauseTo = to) else it }
+        store.saveTxs(updated)
+        txs = updated
+    }
+
     /** Sostituisce obiettivo, soldi iniziali e movimenti con quelli di un salvataggio. */
     fun importData(p: Profile, list: List<Tx>, newFunds: List<Fund> = emptyList()) {
         val seen = HashSet<Long>()
