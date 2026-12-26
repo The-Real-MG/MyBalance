@@ -90,7 +90,10 @@ class Store(context: Context) {
                         } ?: emptyList(),
                         timeMin = o.optInt("timeMin", 0),
                         pauseFrom = o.optLong("pauseFrom", 0L),
-                        pauseTo = o.optLong("pauseTo", 0L)
+                        pauseTo = o.optLong("pauseTo", 0L),
+                        fromDay = o.optLong("fromDay", 0L),
+                        stopDay = o.optLong("stopDay", 0L),
+                        prevId = o.optLong("prevId", 0L)
                     )
                 )
             }
@@ -124,6 +127,9 @@ class Store(context: Context) {
                 o.put("splits", sa)
             }
             if (t.timeMin > 0) o.put("timeMin", t.timeMin)
+            if (t.fromDay > 0L) o.put("fromDay", t.fromDay)
+            if (t.stopDay > 0L) o.put("stopDay", t.stopDay)
+            if (t.prevId > 0L) o.put("prevId", t.prevId)
             if (hasPause(t)) { o.put("pauseFrom", t.pauseFrom); o.put("pauseTo", t.pauseTo) }
             val r = t.rule
             if (r != null) {

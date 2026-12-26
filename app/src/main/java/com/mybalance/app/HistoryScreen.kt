@@ -62,7 +62,7 @@ fun HistoryScreen(vm: MainViewModel, onEdit: (Tx) -> Unit) {
     val filtersOn = typeFilter != null || amountFilter != null
     val searching = filtersOn || query.isNotBlank()
     val shown = vm.txs.filter { txMatches(it, query, typeFilter, amountFilter, atLeast) }
-    val recurring = shown.filter { it.period != Period.ONCE }.sortedByDescending { it.id }
+    val recurring = shown.filter { it.period != Period.ONCE && it.stopDay == 0L }.sortedByDescending { it.id }
     val history = remember(vm.txs, today, query, typeIdx, atLeast, amountText) { buildHistory(shown, today) }
     val maxCents = maxOf(100L, vm.txs.maxOfOrNull { it.cents } ?: 0L)
 

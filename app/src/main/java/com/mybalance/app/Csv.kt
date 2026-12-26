@@ -27,7 +27,7 @@ fun buildCsv(profile: Profile, txs: List<Tx>, funds: List<Fund> = emptyList()): 
                 .append(f.limited).append(',').append(plainAmount(f.cents)).append('\n')
         }
     }
-    sb.append("section,id,kind,name,amount,period,tag,start_date,every,unit,weekdays_mask,end_type,end_date,end_count,skipped,fund_id,splits,time,pause_from,pause_to\n")
+    sb.append("section,id,kind,name,amount,period,tag,start_date,every,unit,weekdays_mask,end_type,end_date,end_count,skipped,fund_id,splits,time,pause_from,pause_to,from_day,stop_day,prev_id\n")
     for (t in txs) {
         sb.append("TX,").append(t.id).append(',').append(t.type.name).append(',').append(esc(t.name)).append(',')
             .append(plainAmount(t.cents)).append(',').append(t.period.name).append(',').append(t.tag.name).append(',')
@@ -46,6 +46,9 @@ fun buildCsv(profile: Profile, txs: List<Tx>, funds: List<Fund> = emptyList()): 
         sb.append(',').append(if (t.timeMin > 0) formatTimeMin(t.timeMin) else "")
         sb.append(',').append(if (hasPause(t)) day(t.pauseFrom) else "")
         sb.append(',').append(if (hasPause(t)) day(t.pauseTo) else "")
+        sb.append(',').append(if (t.fromDay > 0L) day(t.fromDay) else "")
+        sb.append(',').append(if (t.stopDay > 0L) day(t.stopDay) else "")
+        sb.append(',').append(if (t.prevId > 0L) t.prevId.toString() else "")
         sb.append('\n')
     }
     return sb.toString()
@@ -93,6 +96,7 @@ fun parseCsv(text: String): Triple<Profile, List<Tx>, List<Fund>>? {
         val txs = ArrayList<Tx>()
         val funds = ArrayList<Fund>()
         val base = System.currentTimeMillis()
+        val idMap = HashMap<Long, Long>()
         for (line in lines.drop(1)) {
             val f = parseLine(line, delim)
             when (f[0].trim()) {
@@ -133,6 +137,7 @@ fun parseCsv(text: String): Triple<Profile, List<Tx>, List<Fund>>? {
                             endCount = f[13].trim().toInt().coerceAtLeast(1)
                         )
                     } else null
+                    f[1].trim().toLongOrNull()?.let { idMap[it] = base + txs.size }
                     txs.add(
                         Tx(
                             id = base + txs.size,
@@ -155,7 +160,12 @@ fun parseCsv(text: String): Triple<Profile, List<Tx>, List<Fund>>? {
                             pauseFrom = f.getOrNull(18)?.trim()?.takeIf { it.isNotEmpty() }
                                 ?.let { runCatching { LocalDate.parse(it).toEpochDay() }.getOrNull() } ?: 0L,
                             pauseTo = f.getOrNull(19)?.trim()?.takeIf { it.isNotEmpty() }
-                                ?.let { runCatching { LocalDate.parse(it).toEpochDay() }.getOrNull() } ?: 0L
+                                ?.let { runCatching { LocalDate.parse(it).toEpochDay() }.getOrNull() } ?: 0L,
+                            fromDay = f.getOrNull(20)?.trim()?.takeIf { it.isNotEmpty() }
+                                ?.let { runCatching { LocalDate.parse(it).toEpochDay() }.getOrNull() } ?: 0L,
+                            stopDay = f.getOrNull(21)?.trim()?.takeIf { it.isNotEmpty() }
+                                ?.let { runCatching { LocalDate.parse(it).toEpochDay() }.getOrNull() } ?: 0L,
+                            prevId = f.getOrNull(22)?.trim()?.toLongOrNull() ?: 0L
                         )
                     )
                 }
@@ -163,7 +173,7 @@ fun parseCsv(text: String): Triple<Profile, List<Tx>, List<Fund>>? {
         }
         val p = profile ?: return null
         val ids = funds.map { it.id }.toSet()
-        val fixed = txs.map { if (it.fundId != null && it.fundId !in ids) it.copy(fundId = null) else it }.map { t -> t.copy(splits = t.splits.filter { s -> s.fundId in ids }) }
+        val fixed = txs.map { t -> if (t.prevId > 0L) t.copy(prevId = idMap[t.prevId] ?: 0L) else t }.map { if (it.fundId != null && it.fundId !in ids) it.copy(fundId = null) else it }.map { t -> t.copy(splits = t.splits.filter { s -> s.fundId in ids }) }
         Triple(p, fixed, funds.toList())
     } catch (e: Exception) {
         null

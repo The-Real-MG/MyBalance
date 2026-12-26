@@ -197,11 +197,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         splits: List<FundShare> = emptyList(),
         timeMin: Int = 0
     ) {
-        val updated = txs.map {
-            if (it.id == id) {
-                it.copy(type = type, name = name, cents = cents, period = period, tag = tag, rule = rule, fundId = fundId, splits = splits, timeMin = timeMin)
-            } else {
-                it
+        val old = txs.firstOrNull { it.id == id } ?: return
+        val today = LocalDate.now()
+        val material = old.type != type || old.cents != cents || old.period != period || old.rule != rule ||
+            old.timeMin != timeMin || old.fundId != fundId || old.splits != splits
+        val occurred = old.period != Period.ONCE && rawOccurrences(old, today) > 0L
+        val updated: List<Tx>
+        if (material && occurred) {
+            // Il passato resta com'era: la vecchia versione si ferma, la nuova parte da oggi.
+            val hitToday = rawOccurrences(old, today) - rawOccurrences(old, today.minusDays(1)) == 1L &&
+                !pendingToday(old, today)
+            val stop = if (hitToday) today.toEpochDay() else today.toEpochDay() - 1
+            val from = stop + 1
+            val lastId = txs.maxOfOrNull { it.id } ?: 0L
+            val newId = maxOf(System.currentTimeMillis(), lastId + 1)
+            val fresh = old.copy(
+                id = newId, type = type, name = name, cents = cents, period = period, tag = tag, rule = rule,
+                fundId = fundId, splits = splits, timeMin = timeMin,
+                skipped = old.skipped.filter { it >= from }, fromDay = from, stopDay = 0L, prevId = old.id
+            )
+            updated = txs.map { if (it.id == id) it.copy(stopDay = stop) else it } + fresh
+        } else {
+            updated = txs.map {
+                if (it.id == id) {
+                    it.copy(type = type, name = name, cents = cents, period = period, tag = tag, rule = rule, fundId = fundId, splits = splits, timeMin = timeMin)
+                } else {
+                    it
+                }
             }
         }
         store.saveTxs(updated)
@@ -237,7 +259,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun deleteTx(id: Long) {
-        val updated = txs.filter { it.id != id }
+        val gone = HashSet<Long>()
+        var cur = id
+        while (cur > 0L && gone.add(cur)) cur = txs.firstOrNull { it.id == cur }?.prevId ?: 0L
+        val updated = txs.filter { it.id !in gone }
         store.saveTxs(updated)
         txs = updated
     }

@@ -105,7 +105,7 @@ fun RecurringDetail(vm: MainViewModel, tx: Tx, onBack: () -> Unit, onEdit: () ->
             RdRow(l("Type", "Tipo"), if (income) l("Income", "Incasso") else l("Expense", "Spesa"), tone)
             RdRow(l("Period", "Periodo"), scheduleSummary(tx, l, locale))
             RdRow(l("Category", "Categoria"), tx.tag.label(l))
-            RdRow(l("Started on", "Iniziata il"), formatDay(tx.startDay, locale))
+            RdRow(l("Started on", "Iniziata il"), formatDay(maxOf(tx.startDay, tx.fromDay), locale))
             RdRow(l("Next", "Prossima"), next?.let { formatDay(it.toEpochDay(), locale) } ?: l("Ended", "Terminata"))
             RdRow(l("Times so far", "Volte finora"), count.toString())
             RdRow(l("Total so far", "Totale finora"), (if (income) "+" else "-") + money(total, cur), tone)

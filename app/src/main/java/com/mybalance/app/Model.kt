@@ -62,7 +62,13 @@ data class Tx(
     val splits: List<FundShare> = emptyList(),
     val timeMin: Int = 0,
     val pauseFrom: Long = 0L,
-    val pauseTo: Long = 0L
+    val pauseTo: Long = 0L,
+    /** Se > 0, le ripetizioni prima di questo giorno non contano (versione precedente tenuta a parte). */
+    val fromDay: Long = 0L,
+    /** Se > 0, nessuna ripetizione dopo questo giorno (versione sostituita da una modifica). */
+    val stopDay: Long = 0L,
+    /** Id della versione precedente di questo movimento (0 = nessuna). */
+    val prevId: Long = 0L
 )
 
 fun hasPause(tx: Tx): Boolean = tx.pauseTo > 0L && tx.pauseTo >= tx.pauseFrom
@@ -101,6 +107,13 @@ data class Fund(
 
 /** Ripetizioni "grezze" (anche quelle annullate) dal giorno di inizio fino a `day` incluso. */
 fun rawOccurrences(tx: Tx, day: LocalDate): Long {
+    val d = if (tx.stopDay > 0L && day.toEpochDay() > tx.stopDay) LocalDate.ofEpochDay(tx.stopDay) else day
+    var n = baseOccurrences(tx, d)
+    if (tx.fromDay > 0L) n -= baseOccurrences(tx, LocalDate.ofEpochDay(tx.fromDay - 1))
+    return maxOf(0L, n)
+}
+
+private fun baseOccurrences(tx: Tx, day: LocalDate): Long {
     val end = day.toEpochDay()
     if (end < tx.startDay) return 0L
     val gap = end - tx.startDay
@@ -167,7 +180,7 @@ fun isFinished(tx: Tx, today: LocalDate): Boolean {
     return when (r.endType) {
         EndType.NEVER -> false
         EndType.DATE -> r.endDay < today.toEpochDay()
-        EndType.COUNT -> rawOccurrences(tx, today) >= r.endCount.toLong()
+        EndType.COUNT -> baseOccurrences(tx, today) >= r.endCount.toLong()
     }
 }
 
